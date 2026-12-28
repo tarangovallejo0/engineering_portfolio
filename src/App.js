@@ -1,4 +1,35 @@
-﻿const resumeUrl = "/Tomas_Arango_Vallejo_24-11-2025.pdf";
+import { useLayoutEffect, useState } from "react";
+import { EngineDevelopment, GtPowerOverview } from "./components/EngineDevelopment";
+
+const resumeUrl = "/Tomas_Arango_Vallejo_24-11-2025.pdf?v=b27";
+const homeTitle = "Tomas Arango Vallejo | Engineering Portfolio";
+
+function usePortfolioView() {
+  const [hash, setHash] = useState(() => window.location.hash);
+  const isDetail = /^#engine-development(?:\/|$)/.test(hash);
+
+  useLayoutEffect(() => {
+    const onHashChange = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  useLayoutEffect(() => {
+    document.title = isDetail ? `Engine Development | ${homeTitle}` : homeTitle;
+    const id = isDetail ? hash.split("/")[1] || "ed-title" : hash.slice(1);
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(id) || (isDetail ? document.getElementById("ed-title") : null);
+      if (target) {
+        target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [hash, isDetail]);
+
+  return isDetail;
+}
 
 // Add further Fluent exports here; the gallery accommodates additional figures.
 const fluentFigures = [
@@ -10,10 +41,6 @@ const fluentFigures = [
     caption: "Static-pressure field through an exhaust component. This view shows the local pressure distribution; a loss assessment also requires total-pressure information and defined comparison conditions.",
   },
 ];
-
-// Add the actual system-model image and optional result plot when supplied.
-// Use the same src / alt / width / height / caption structure as fluentFigures.
-const gtPowerFigures = [];
 
 const projects = [
   {
@@ -95,9 +122,10 @@ function ChapterHeading({ number, label, title, id }) {
 }
 
 export default function TomasEngineeringPortfolio() {
+  const isDetail = usePortfolioView();
   return (
     <div className="portfolio-page">
-      <a className="skip-link" href="#main">Skip to content</a>
+      <a className="skip-link" href={isDetail ? "#engine-development/ed-title" : "#main"}>Skip to content</a>
       <header className="site-nav">
         <div className="container nav-inner">
           <a className="nav-brand" href="#top">TA / Engineering</a>
@@ -110,7 +138,14 @@ export default function TomasEngineeringPortfolio() {
         </div>
       </header>
 
-      <main id="main">
+      <main id="main" tabIndex={-1}>
+        {isDetail ? (
+          <section className="case-study engine-development-page" aria-labelledby="ed-title">
+            <div className="container">
+              <EngineDevelopment backHref="#system-model" sectionHref={(id) => `#engine-development/${id}`} />
+            </div>
+          </section>
+        ) : <>
         <section className="hero" id="top" aria-labelledby="name">
           <div className="container hero-inner">
             <div>
@@ -138,7 +173,7 @@ export default function TomasEngineeringPortfolio() {
               <p className="eyebrow">Featured engineering case study <span className="case-period">2026–Present</span></p>
               <h2 id="exhaust-title">Formula SAE<br className="desktop-break" /> Exhaust System Development</h2>
               <p className="case-study-lead">Connecting exhaust geometry, localized flow analysis, engine-cycle modeling, and hardware testing.</p>
-              <p className="project-status">Ongoing development at Berkeley Formula Racing. GT-POWER modeling and backpressure correlation are being developed alongside CAD, CFD, and synchronized sound testing.</p>
+              <p className="project-status">Ongoing development at Berkeley Formula Racing. A built GT-POWER model now supports exhaust and intake studies alongside CAD, CFD, and synchronized sound testing; hardware correlation remains in progress.</p>
             </header>
 
             <article className="chapter chapter-design" id="system-design" aria-labelledby="design-title">
@@ -157,6 +192,7 @@ export default function TomasEngineeringPortfolio() {
                     <div><dt>Design approach</dt><dd>A SolidWorks assembly with modular attenuation hardware so configurations can be changed without rebuilding the entire exhaust.</dd></div>
                     <div><dt>Engineering tradeoff</dt><dd>Evaluate sound-control concepts together with their flow behavior and interaction with the engine.</dd></div>
                   </dl>
+                  <p className="material-decision">I chose 321/304 stainless steel for B27 after reliability issues with our titanium parts. More of our team can weld stainless, and the estimated cost drops from $824 to $320–340. The preliminary 11 lb vs. 8.5 lb estimates are not directly comparable because the titanium muffler estimate excludes packing and discs.</p>
                 </div>
               </div>
             </article>
@@ -174,6 +210,7 @@ export default function TomasEngineeringPortfolio() {
                 <p>3D CFD provides spatial detail that a 1D engine model cannot resolve. I use steady-state Fluent studies to examine local pressure and velocity behavior through bends, area changes, and muffler flow paths, and to investigate geometric sources of restriction.</p>
                 <p>The question is how a component changes the flow: where it accelerates, separates, recirculates, or recovers pressure. Those observations help guide geometry comparisons before assessing the complete engine system.</p>
               </div>
+              <p>The simplified smooth-core B26 muffler study predicted 6.21 Pa total pressure drop at 0.0129 kg/s (3,000 RPM) and 29.1 Pa at 0.0301 kg/s (7,000 RPM). These preliminary steady-flow results do not represent a complete muffler, an acoustic prediction, or engine pumping loss, and are not values read from the static-pressure contour.</p>
               <div className="evidence-gallery fluent-gallery">
                 {fluentFigures.map((figure) => <TechnicalFigure key={figure.src} {...figure} />)}
               </div>
@@ -187,24 +224,7 @@ export default function TomasEngineeringPortfolio() {
 
             <article className="chapter" id="system-model" aria-labelledby="gt-title">
               <ChapterHeading number="03" label="GT-SUITE / GT-POWER" title="Connect the exhaust to the engine cycle." id="gt-title" />
-              <div className="model-layout">
-                <div className="chapter-copy">
-                  <p>GT-POWER complements Fluent by modeling the transient behavior of the engine and exhaust network. It is intended to connect exhaust geometry with valve events, pressure-wave timing, mass flow, gas temperature, scavenging behavior, and predicted engine performance.</p>
-                  <p>A component's steady-flow behavior is only part of the picture. The system model examines when pressure waves reach the cylinder relative to valve events, and how the engine and exhaust interact over the cycle.</p>
-                </div>
-                <dl className="model-inputs">
-                  <div><dt>Geometry & operating state</dt><dd>Exhaust network, engine speed, and gas temperatures.</dd></div>
-                  <div><dt>Valve & cylinder-head inputs</dt><dd>Cam-lobe lift versus crank angle and cylinder-head flow coefficients.</dd></div>
-                  <div><dt>System questions</dt><dd>Pressure and mass-flow histories, wave behavior, and predicted torque / power effects.</dd></div>
-                </dl>
-              </div>
-              {/* The gallery occupies no space until actual GT-POWER figures are supplied. */}
-              {gtPowerFigures.length > 0 && (
-                <div className="evidence-gallery gt-gallery">
-                  {gtPowerFigures.map((figure) => <TechnicalFigure key={figure.src} {...figure} />)}
-                </div>
-              )}
-              <p className="method-note">Model fidelity depends on input fidelity. Geometry, valve lift, flow coefficients, and thermal assumptions must be characterized, and predictions need experimental correlation before they can support confident design decisions.</p>
+              <GtPowerOverview detailHref="#engine-development" />
             </article>
 
             <article className="chapter chapter-validation" id="physical-validation" aria-labelledby="validation-title">
@@ -309,6 +329,7 @@ export default function TomasEngineeringPortfolio() {
             </div>
           </div>
         </footer>
+        </>}
       </main>
     </div>
   );
